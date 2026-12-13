@@ -28,7 +28,7 @@ Moderation. Alle Funktionen sind Slash-Commands.
 Boty wird als Docker-Image ausgeliefert: `ghcr.io/dnns01/boty`
 
 - `:latest` bzw. `:X.Y.Z` – veröffentlichte Releases (Prod)
-- `:develop` – aktueller Entwicklungsstand (QA)
+- `:main` – aktueller Entwicklungsstand (QA)
 
 Benötigt werden eine `.env` mit den Einstellungen und ein Verzeichnis `data/` für die Datenbank (`db.sqlite3`) und
 die Lerngruppendaten. Die `docker-compose.yaml` im Repository zeigt den Aufbau:

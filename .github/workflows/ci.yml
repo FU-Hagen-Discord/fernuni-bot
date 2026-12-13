@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [develop]
+    branches: [main]
     tags: ["v*"]
   pull_request:
   # Allows you to run this workflow manually from the Actions tab
@@ -68,7 +68,7 @@ jobs:
         uses: docker/metadata-action@c299e40c65443455700f0fdfc63efafe5b349051 # v5.10.0
         with:
           images: ghcr.io/${{ github.repository }}
-          # develop -> "develop" and the full commit SHA (QA).
+          # main -> "main" and the full commit SHA (QA).
           # Release tag v1.2.3 -> "1.2.3", "1.2" and "latest" (Prod); pre-releases like v1.2.3-rc1 get no "latest".
           flavor: |
             latest=false
