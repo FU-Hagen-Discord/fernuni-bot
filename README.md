@@ -1,5 +1,9 @@
 # Boty McBotface
 
+[![Quality gate status](https://sonarcloud.io/api/project_badges/measure?project=dnns01_boty&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=dnns01_boty)
+[![Reliability Rating](https://sonarcloud.io/api/project_badges/measure?project=dnns01_boty&metric=reliability_rating)](https://sonarcloud.io/summary/new_code?id=dnns01_boty)
+[![Security Rating](https://sonarcloud.io/api/project_badges/measure?project=dnns01_boty&metric=security_rating)](https://sonarcloud.io/summary/new_code?id=dnns01_boty)
+
 *Discord-Bot für den Server „Mathematik & Informatik FUH“*
 
 Boty hilft seit 2020 bei der Organisation des Studiums (und der gelegentlichen Prokrastination 🤖): Lerngruppen,
