@@ -1,0 +1,23 @@
+# Weekly update pull requests. They run the full CI (Ruff, tests, image build) before they can be merged.
+version: 2
+updates:
+  # GitHub Actions: keeps the SHA pins and their version comments in ci.yml up to date
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
+
+  # Python dependencies in pyproject.toml and uv.lock
+  - package-ecosystem: uv
+    directory: /
+    schedule:
+      interval: weekly
+
+  # Base images in the Dockerfile (python and the pinned uv image)
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly

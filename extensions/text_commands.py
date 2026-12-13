@@ -1,7 +1,7 @@
 import random
 import re
 
-from discord import app_commands, Interaction
+from discord import Interaction, app_commands
 from discord.ext import commands
 
 import utils
@@ -9,8 +9,8 @@ from modals.text_command_modal import TextCommandModal
 from models import Command, CommandText
 from views.text_command_view import TextCommandView
 
-
 ########
+
 
 @app_commands.guild_only()
 class TextCommands(commands.GroupCog, name="commands", description="Text Commands auflisten und verwalten"):
@@ -51,54 +51,61 @@ class TextCommands(commands.GroupCog, name="commands", description="Text Command
         else:
             await interaction.followup.send(answer, ephemeral=True)
 
-    @app_commands.command(name="add",
-                          description="Ein neues Text Command hinzufügen, oder zu einem bestehenden einen weiteren Text hinzufügen")
-    @app_commands.describe(cmd="Command. Bsp: link für das Command /link.",
-                           text="Text, der bei Benutzung des Commands ausgegeben werden soll.")
+    @app_commands.command(
+        name="add", description="Ein neues Text Command hinzufügen, oder zu einem bestehenden einen weiteren Text hinzufügen"
+    )
+    @app_commands.describe(
+        cmd="Command. Bsp: link für das Command /link.", text="Text, der bei Benutzung des Commands ausgegeben werden soll."
+    )
     async def cmd_add(self, interaction: Interaction, cmd: str, text: str):
         if not re.match(r"^[a-z0-9]+(-[a-z0-9]+)*$", cmd):
             await interaction.response.send_message(
                 "Ein Command darf nur aus Kleinbuchstaben und Zahlen bestehen, die durch Bindestriche getrennt werden können.",
-                ephemeral=True)
+                ephemeral=True,
+            )
             return
 
         command = Command.get_or_none(Command.command == cmd)
         description = command.description if command else ""
-        await interaction.response.send_modal(
-            TextCommandModal(text_commands=self, cmd=cmd, text=text, description=description))
+        await interaction.response.send_modal(TextCommandModal(text_commands=self, cmd=cmd, text=text, description=description))
 
     @app_commands.command(name="edit", description="Bearbeite bestehende Text Commands")
-    @app_commands.describe(cmd="Command, dass du bearbeiten möchtest", id="ID des zu bearbeitenden Texts",
-                           text="Neuer Text, der statt des alten ausgegeben werden soll.")
+    @app_commands.describe(
+        cmd="Command, dass du bearbeiten möchtest",
+        id="ID des zu bearbeitenden Texts",
+        text="Neuer Text, der statt des alten ausgegeben werden soll.",
+    )
     async def cmd_edit(self, interaction: Interaction, cmd: str, id: int, text: str):
         await interaction.response.defer(ephemeral=True)
 
         if not utils.is_mod(interaction.user):
-            await interaction.edit_original_response(content="Du hast nicht die notwendigen Berechtigungen, "
-                                                             "um dieses Command zu benutzen!")
+            await interaction.edit_original_response(
+                content="Du hast nicht die notwendigen Berechtigungen, um dieses Command zu benutzen!"
+            )
             return
 
         if command := Command.get_or_none(Command.command == cmd):
             command_texts = list(command.texts)
             if 0 <= id < len(command_texts):
                 CommandText.update(text=text).where(CommandText.id == command_texts[id].id).execute()
-                await interaction.edit_original_response(
-                    content=f"Text {id} für Command {cmd} wurde erfolgreich geändert")
+                await interaction.edit_original_response(content=f"Text {id} für Command {cmd} wurde erfolgreich geändert")
             else:
                 await interaction.edit_original_response(content="Ungültiger Index")
         else:
             await interaction.edit_original_response(content=f"Command `{cmd}` nicht vorhanden!")
 
-    @app_commands.command(name="remove",
-                          description="Entferne ein gesamtes Command oder einen einzelnen Text von einem Command.")
-    @app_commands.describe(cmd="Command, dass du entfernen möchtest, oder von dem du einen Text entfernen möchtest.",
-                           id="ID des zu entfernenden Texts.")
+    @app_commands.command(name="remove", description="Entferne ein gesamtes Command oder einen einzelnen Text von einem Command.")
+    @app_commands.describe(
+        cmd="Command, dass du entfernen möchtest, oder von dem du einen Text entfernen möchtest.",
+        id="ID des zu entfernenden Texts.",
+    )
     async def cmd_command_remove(self, interaction: Interaction, cmd: str, id: int = None):
         await interaction.response.defer(ephemeral=True)
 
         if not utils.is_mod(interaction.user):
-            await interaction.edit_original_response(content="Du hast nicht die notwendigen Berechtigungen, "
-                                                             "um dieses Command zu benutzen!")
+            await interaction.edit_original_response(
+                content="Du hast nicht die notwendigen Berechtigungen, um dieses Command zu benutzen!"
+            )
             return
 
         if command := Command.get_or_none(Command.command == cmd):
@@ -109,8 +116,7 @@ class TextCommands(commands.GroupCog, name="commands", description="Text Command
                 command_texts = list(command.texts)
                 if 0 <= id < len(command_texts):
                     await self.remove_text(command, command_texts, id)
-                    await interaction.edit_original_response(
-                        content=f"Text {id} für Command `{cmd}` wurde erfolgreich entfernt")
+                    await interaction.edit_original_response(content=f"Text {id} für Command `{cmd}` wurde erfolgreich entfernt")
                 else:
                     await interaction.edit_original_response(content="Ungültiger Index")
         else:

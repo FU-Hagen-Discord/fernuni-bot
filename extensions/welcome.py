@@ -11,8 +11,8 @@ class Welcome(commands.Cog):
 
     @commands.Cog.listener()
     async def on_message(self, message: Message) -> None:
-        """ Greets new members. Since member events require the privileged members intent, the join system message,
-        that Discord posts in the system channel of the guild, is used instead. """
+        """Greets new members. Since member events require the privileged members intent, the join system message,
+        that Discord posts in the system channel of the guild, is used instead."""
 
         if message.type != MessageType.new_member or message.guild is None or message.author.bot:
             return
@@ -36,7 +36,7 @@ class Welcome(commands.Cog):
             f"Hey {member.mention}! In <#{os.getenv('DISCORD_UNITALK_CHANNEL')}> kannst du dich mit Kommilitoninnen über Themen rund um das Studium unterhalten :student: ",
             f"Herzlich willkommen {member.mention}! Wenn du Lust hast, dich mit anderen zusammen zu tun und dafür das Bot-Lerngruppensystem zu nutzen: schau im <#{os.getenv('DISCORD_LEARNINGGROUPS_INFO')}>-Kanal, wie der Beitritt und/oder die Gründung funktionieren!",
             f"Herzlich Willkommen, {member.mention} <:winking_boty:873222361015545906>",
-            f"Hallo {member.mention}!"
+            f"Hallo {member.mention}!",
         ]
 
 

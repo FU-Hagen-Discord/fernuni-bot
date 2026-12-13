@@ -1,7 +1,7 @@
 services:
   bot:
-    image: fernuni-bot:latest
-    container_name: fernuni-bot
+    image: ghcr.io/dnns01/boty:main
+    container_name: boty
     user: "${USERID}:${GROUPID}"
     env_file: ${HOME}/.env
     volumes:

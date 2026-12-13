@@ -34,25 +34,17 @@ class ModuleTransformer(app_commands.Transformer):
         del interaction
         return self.resolve_module(value)
 
-    async def autocomplete(self, interaction: Interaction, value: int | float | str, /) -> list[
-        app_commands.Choice[int]]:
+    async def autocomplete(self, interaction: Interaction, value: int | float | str, /) -> list[app_commands.Choice[int]]:
         del interaction
 
         query = str(value or "").strip().lower()
         modules = list(Module.select().order_by(Module.number))
 
         if query:
-            number_prefix_matches = [
-                module for module in modules
-                if str(module.number).startswith(query)
-            ]
+            number_prefix_matches = [module for module in modules if str(module.number).startswith(query)]
             title_matches = [
-                module for module in modules
-                if query in module.title.lower() and module not in number_prefix_matches
+                module for module in modules if query in module.title.lower() and module not in number_prefix_matches
             ]
             modules = number_prefix_matches + title_matches
 
-        return [
-            app_commands.Choice[int](name=self._module_choice_label(module), value=module.number)
-            for module in modules[:25]
-        ]
+        return [app_commands.Choice[int](name=self._module_choice_label(module), value=module.number) for module in modules[:25]]

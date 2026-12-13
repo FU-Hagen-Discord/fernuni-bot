@@ -7,7 +7,6 @@ from views.dialog_view import DialogView
 
 
 class ViewManager:
-
     def __init__(self, bot):
         self.bot = bot
         self.views = {}
@@ -19,7 +18,7 @@ class ViewManager:
             try:
                 view = self.build_view(view_id)
                 self.bot.add_view(view)
-            except:
+            except Exception:
                 pass
 
     def save(self):
@@ -28,7 +27,7 @@ class ViewManager:
 
     def load(self):
         try:
-            with open("data/views.json", "r") as file:
+            with open("data/views.json") as file:
                 self.views = json.load(file)
         except FileNotFoundError:
             self.views = {}
@@ -36,7 +35,7 @@ class ViewManager:
     def register(self, key, func):
         self.functions[key] = func
 
-    async def confirm(self, channel, title, description, custom_prefix, message="", fields=[], callback_key: str = None):
+    async def confirm(self, channel, title, description, custom_prefix, message="", fields=None, callback_key: str = None):
         return await self.dialog(
             channel=channel,
             title=title,
@@ -46,15 +45,13 @@ class ViewManager:
             callback_key=callback_key,
             buttons=[
                 {"emoji": "👍", "custom_id": f"{custom_prefix}_confirm_yes", "value": True},
-                {"emoji": "👎", "custom_id": f"{custom_prefix}_confirm_no", "value": False}
-            ]
+                {"emoji": "👎", "custom_id": f"{custom_prefix}_confirm_no", "value": False},
+            ],
         )
 
-    async def dialog(self, channel, title, description, message="", fields=[], buttons=None, callback_key: str = None):
-        embed = discord.Embed(title=title,
-                              description=description,
-                              color=19607)
-        for field in fields:
+    async def dialog(self, channel, title, description, message="", fields=None, buttons=None, callback_key: str = None):
+        embed = discord.Embed(title=title, description=description, color=19607)
+        for field in fields or []:
             embed.add_field(**field)
         return await channel.send(message, embed=embed, view=self.view(buttons, callback_key))
 
@@ -77,7 +74,3 @@ class ViewManager:
     def prepare_buttons(self, buttons, view_id=None):
         for config in buttons:
             config["custom_id"] = config.get("custom_id", "") + ("" if not view_id else "_" + str(view_id))
-
-
-
-

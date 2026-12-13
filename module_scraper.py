@@ -1,6 +1,5 @@
 import logging
 import re
-from typing import List
 from urllib.parse import urljoin
 
 import aiohttp
@@ -14,7 +13,7 @@ _log = logging.getLogger("discord.boty.module_scraper")
 
 class Scraper:
     def __init__(self):
-        self.base_url = 'https://www.fernuni-hagen.de'
+        self.base_url = "https://www.fernuni-hagen.de"
 
     async def scrape(self) -> None:
         async with aiohttp.ClientSession() as session:
@@ -34,18 +33,18 @@ class Scraper:
             module_links = self.parse_index_page(await req.read())
             for module_link in module_links:
                 module, _ = Module.get_or_create(
-                    number=module_link["number"],
-                    defaults={"title": module_link["title"], "url": module_link["url"]}
+                    number=module_link["number"], defaults={"title": module_link["title"], "url": module_link["url"]}
                 )
                 ModuleCourse.get_or_create(module=module, course=course)
 
-    def parse_index_page(self, html: bytes) -> List:
+    def parse_index_page(self, html: bytes) -> list:
         soup = BeautifulSoup(html, "html.parser")
-        module_links = [
-            link for link in soup.find_all('a')
-            if link.get_text() and re.match(r'^\d{5} ', link.get_text())
+        module_links = [link for link in soup.find_all("a") if link.get_text() and re.match(r"^\d{5} ", link.get_text())]
+        return [
+            {
+                "title": module_link.get_text()[6:],
+                "number": int(re.search(r"^(\d+) ", module_link.get_text())[1]),
+                "url": urljoin(self.base_url, module_link["href"]).split("?")[0],
+            }
+            for module_link in module_links
         ]
-        return [{"title": module_link.get_text()[6:],
-                 "number": int(re.search(r'^(\d+) ', module_link.get_text())[1]),
-                 "url": urljoin(self.base_url, module_link['href']).split("?")[0]}
-                for module_link in module_links]

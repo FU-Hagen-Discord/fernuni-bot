@@ -1,10 +1,9 @@
 import asyncio
 import logging
 import os
-from typing import List
 
 import discord
-from discord import Intents, Game, Thread
+from discord import Game, Intents, Thread
 from discord.app_commands import Group
 from discord.ext import commands
 from dotenv import load_dotenv
@@ -14,24 +13,33 @@ from view_manager import ViewManager
 
 # .env file is necessary in the same directory, that contains several strings.
 load_dotenv()
-TOKEN = os.getenv('DISCORD_TOKEN')
-GUILD_ID = int(os.getenv('DISCORD_GUILD'))
-ACTIVITY = os.getenv('DISCORD_ACTIVITY')
-OWNER = int(os.getenv('DISCORD_OWNER'))
+TOKEN = os.getenv("DISCORD_TOKEN")
+GUILD_ID = int(os.getenv("DISCORD_GUILD"))
+ACTIVITY = os.getenv("DISCORD_ACTIVITY")
+OWNER = int(os.getenv("DISCORD_OWNER"))
 PIN_EMOJI = "📌"
 THREAD_NOTIFICATION_RETRIES = 5
 
 intents = Intents.default()
-extensions = ["welcome", "xkcd", "mod_mail", "module_information", "links", "appointments", "text_commands", "news",
-              "learninggroups"]
-        # ["polls", "timer", "voice"]
-_log = logging.getLogger('discord.boty')
+extensions = [
+    "welcome",
+    "xkcd",
+    "mod_mail",
+    "module_information",
+    "links",
+    "appointments",
+    "text_commands",
+    "news",
+    "learninggroups",
+]
+# ["polls", "timer", "voice"]
+_log = logging.getLogger("discord.boty")
 
 
 class Boty(commands.Bot):
-    def __init__(self, *args, initial_extensions: List[str], **kwargs):
+    def __init__(self, *args, initial_extensions: list[str], **kwargs):
         super().__init__(*args, **kwargs)
-        self.initial_extensions: List[str] = initial_extensions
+        self.initial_extensions: list[str] = initial_extensions
         self.view_manager: ViewManager = ViewManager(self)
 
     async def setup_hook(self) -> None:
@@ -65,12 +73,13 @@ class Boty(commands.Bot):
         return "%d.%m.%Y %H:%M"
 
 
-bot = Boty(command_prefix=')', help_command=None, activity=Game(ACTIVITY), owner_id=OWNER, intents=intents,
-           initial_extensions=extensions)
+bot = Boty(
+    command_prefix=")", help_command=None, activity=Game(ACTIVITY), owner_id=OWNER, intents=intents, initial_extensions=extensions
+)
 
 
 def get_reaction(reactions):
-    """ Returns the reaction, that is equal to the specified PIN_EMOJI,
+    """Returns the reaction, that is equal to the specified PIN_EMOJI,
     or if that reaction does not exist in list of reactions, None will be returned"""
 
     for reaction in reactions:
@@ -80,14 +89,14 @@ def get_reaction(reactions):
 
 
 async def pin_message(message):
-    """ Pin the given message, if it is not already pinned """
+    """Pin the given message, if it is not already pinned"""
 
     if not message.pinned:
         await message.pin()
 
 
 async def unpin_message(message):
-    """ Unpin the given message, if it is pinned, and it has no pin reaction remaining. """
+    """Unpin the given message, if it is pinned, and it has no pin reaction remaining."""
 
     if message.pinned:
         reaction = get_reaction(message.reactions)
@@ -116,8 +125,8 @@ async def on_raw_reaction_remove(payload):
 
 @bot.event
 async def on_thread_create(thread: Thread) -> None:
-    """ Pings the notification role in new threads. Discord rejects messages in a thread until the starter message of
-    the thread creator was sent, which might happen after this event, so sending is retried a few times. """
+    """Pings the notification role in new threads. Discord rejects messages in a thread until the starter message of
+    the thread creator was sent, which might happen after this event, so sending is retried a few times."""
 
     thread_notification_role_id = bot.get_settings(thread.guild.id).thread_notification_role_id
     for attempt in range(THREAD_NOTIFICATION_RETRIES):
@@ -133,4 +142,5 @@ async def on_thread_create(thread: Thread) -> None:
     _log.warning("Thread notification for %s failed after %d attempts", thread.id, THREAD_NOTIFICATION_RETRIES)
 
 
-bot.run(TOKEN)
+if __name__ == "__main__":
+    bot.run(TOKEN)

@@ -1,3 +1,4 @@
+import asyncio
 import json
 import logging
 import os
@@ -6,12 +7,12 @@ import time
 from enum import Enum
 
 import discord
-from discord import app_commands, Interaction
+from discord import Interaction, app_commands
 from discord.ext import commands
 
 import utils
 from models import Module
-from views.learninggroup_view import JoinRequestView, ConfirmView
+from views.learninggroup_view import ConfirmView, JoinRequestView
 
 """
   Umgebungsvariablen:
@@ -31,10 +32,10 @@ from views.learninggroup_view import JoinRequestView, ConfirmView
 
 _log = logging.getLogger(__name__)
 
-LG_OPEN_SYMBOL = f'🌲'
-LG_CLOSE_SYMBOL = f'🛑'
-LG_PRIVATE_SYMBOL = f'🚪'
-LG_LISTED_SYMBOL = f'📖'
+LG_OPEN_SYMBOL = "🌲"
+LG_CLOSE_SYMBOL = "🛑"
+LG_PRIVATE_SYMBOL = "🚪"
+LG_LISTED_SYMBOL = "📖"
 
 NO_PERMISSION = "Du hast nicht die notwendigen Berechtigungen, um diese Aktion auszuführen."
 NO_LEARNING_GROUP = "Das ist kein Lerngruppenkanal."
@@ -56,8 +57,12 @@ class GroupState(Enum):
 
 class LearningGroups(commands.Cog):
     lg = app_commands.Group(name="lg", description="Lerngruppenverwaltung.", guild_only=True)
-    lg_admin = app_commands.Group(name="lg-admin", description="Administration der Lerngruppen.", guild_only=True,
-                                  default_permissions=discord.Permissions(manage_channels=True))
+    lg_admin = app_commands.Group(
+        name="lg-admin",
+        description="Administration der Lerngruppen.",
+        guild_only=True,
+        default_permissions=discord.Permissions(manage_channels=True),
+    )
 
     def __init__(self, bot):
         self.bot = bot
@@ -66,20 +71,20 @@ class LearningGroups(commands.Cog):
         self.msg_max_len = 1950
 
         self.categories = {
-            GroupState.OPEN: os.getenv('DISCORD_LEARNINGGROUPS_OPEN'),
-            GroupState.CLOSED: os.getenv('DISCORD_LEARNINGGROUPS_CLOSE'),
-            GroupState.PRIVATE: os.getenv('DISCORD_LEARNINGGROUPS_PRIVATE'),
-            GroupState.ARCHIVED: os.getenv('DISCORD_LEARNINGGROUPS_ARCHIVE')
+            GroupState.OPEN: os.getenv("DISCORD_LEARNINGGROUPS_OPEN"),
+            GroupState.CLOSED: os.getenv("DISCORD_LEARNINGGROUPS_CLOSE"),
+            GroupState.PRIVATE: os.getenv("DISCORD_LEARNINGGROUPS_PRIVATE"),
+            GroupState.ARCHIVED: os.getenv("DISCORD_LEARNINGGROUPS_ARCHIVE"),
         }
         self.symbols = {
             GroupState.OPEN: LG_OPEN_SYMBOL,
             GroupState.CLOSED: LG_CLOSE_SYMBOL,
-            GroupState.PRIVATE: LG_PRIVATE_SYMBOL
+            GroupState.PRIVATE: LG_PRIVATE_SYMBOL,
         }
-        self.channel_info = os.getenv('DISCORD_LEARNINGGROUPS_INFO')
-        self.group_file = os.getenv('DISCORD_LEARNINGGROUPS_FILE')
-        self.header_file = os.getenv('DISCORD_LEARNINGGROUPS_COURSE_FILE')
-        self.support_channel = os.getenv('DISCORD_SUPPORT_CHANNEL')
+        self.channel_info = os.getenv("DISCORD_LEARNINGGROUPS_INFO")
+        self.group_file = os.getenv("DISCORD_LEARNINGGROUPS_FILE")
+        self.header_file = os.getenv("DISCORD_LEARNINGGROUPS_COURSE_FILE")
+        self.support_channel = os.getenv("DISCORD_SUPPORT_CHANNEL")
         self.groups = {}  # organizer and learninggroup-member ids
         self.channels = {}  # complete channel configs
         self.header = {}  # headlines for status message
@@ -106,26 +111,31 @@ class LearningGroups(commands.Cog):
     # Data handling
 
     def load_header(self):
-        with open(self.header_file, mode='r') as file:
+        with open(self.header_file) as file:
             self.header = json.load(file)
 
     def save_header(self):
-        with open(self.header_file, mode='w') as file:
+        with open(self.header_file, mode="w") as file:
             json.dump(self.header, file)
 
     def load_groups(self):
-        with open(self.group_file, mode='r') as group_file:
+        with open(self.group_file) as group_file:
             self.groups = json.load(group_file)
         if not self.groups.get("groups"):
-            self.groups['groups'] = {}
+            self.groups["groups"] = {}
         if not self.groups.get("messageids"):
-            self.groups['messageids'] = []
+            self.groups["messageids"] = []
         self.groups.pop("requested", None)
 
     async def save_groups(self):
         await self.update_channels()
-        with open(self.group_file, mode='w') as group_file:
-            json.dump(self.groups, group_file)
+        # Serialize on the event loop (consistent snapshot), write in a thread (no blocking I/O on the loop)
+        data = json.dumps(self.groups)
+        await asyncio.to_thread(self._write_group_file, data)
+
+    def _write_group_file(self, data: str):
+        with open(self.group_file, mode="w") as group_file:
+            group_file.write(data)
 
     # Helper methods
 
@@ -142,11 +152,13 @@ class LearningGroups(commands.Cog):
 
     @staticmethod
     def validate_channel_config(channel_config) -> str | None:
-        if not channel_config['name']:
+        if not channel_config["name"]:
             return "Fehler! Der Name der Lerngruppe darf nur aus Buchstaben, Zahlen und Bindestrichen bestehen."
-        if not re.match(r"^(sose|wise)[0-9]{2}$", channel_config['semester']):
-            return ("Fehler! Das Semester muss mit **sose** oder **wise** angegeben werden, gefolgt von der "
-                    "**zweistelligen Jahreszahl** (z. B. sose22).")
+        if not re.match(r"^(sose|wise)\d{2}$", channel_config["semester"]):
+            return (
+                "Fehler! Das Semester muss mit **sose** oder **wise** angegeben werden, gefolgt von der "
+                "**zweistelligen Jahreszahl** (z. B. sose22)."
+            )
         return None
 
     async def get_channel(self, channel_id):
@@ -156,8 +168,8 @@ class LearningGroups(commands.Cog):
 
     @staticmethod
     async def get_member(guild, member_id: int):
-        """ Returns the member from the cache or fetches it via API, since the member cache is not populated without
-        the privileged members intent. Returns None, if the user is not a member of the guild (anymore). """
+        """Returns the member from the cache or fetches it via API, since the member cache is not populated without
+        the privileged members intent. Returns None, if the user is not a member of the guild (anymore)."""
 
         if member := guild.get_member(member_id):
             return member
@@ -184,7 +196,7 @@ class LearningGroups(commands.Cog):
         return self.is_group_organizer(channel, member) or utils.is_mod(member)
 
     def rename_cooldown(self, channel) -> int:
-        """ Returns the number of seconds until the channel can be renamed again. """
+        """Returns the number of seconds until the channel can be renamed again."""
 
         last_rename = self.get_group_config(channel).get("last_rename")
         if last_rename is None:
@@ -193,12 +205,14 @@ class LearningGroups(commands.Cog):
 
     @staticmethod
     def rename_cooldown_message(seconds: int) -> str:
-        return (f"Discord schränkt die Anzahl der Aufrufe für manche Funktionen ein, daher kannst du diese Aktion "
-                f"erst wieder in {seconds} Sekunden ausführen.")
+        return (
+            f"Discord schränkt die Anzahl der Aufrufe für manche Funktionen ein, daher kannst du diese Aktion "
+            f"erst wieder in {seconds} Sekunden ausführen."
+        )
 
     async def ensure_group_channel(self, interaction: Interaction, channel=None) -> bool:
-        """ Checks, whether the given channel (or the channel of the interaction) is a learning group channel and
-        responds with an error message if not. """
+        """Checks, whether the given channel (or the channel of the interaction) is a learning group channel and
+        responds with an error message if not."""
 
         if self.is_group_channel(channel or interaction.channel):
             return True
@@ -217,9 +231,11 @@ class LearningGroups(commands.Cog):
         return await self.get_channel(self.categories[state])
 
     def full_channel_name(self, channel_config):
-        return (f"{self.symbols[channel_config['state']]}"
-                f"{channel_config['course']}-{channel_config['name']}-{channel_config['semester']}"
-                f"{LG_LISTED_SYMBOL if channel_config['is_listed'] else ''}")
+        return (
+            f"{self.symbols[channel_config['state']]}"
+            f"{channel_config['course']}-{channel_config['name']}-{channel_config['semester']}"
+            f"{LG_LISTED_SYMBOL if channel_config['is_listed'] else ''}"
+        )
 
     def channel_to_channel_config(self, channel):
         cid = str(channel.id)
@@ -238,8 +254,15 @@ class LearningGroups(commands.Cog):
 
         course, name, semester = result.group(1, 2, 3)
 
-        channel_config = {"course": course, "name": name, "category": channel.category_id, "semester": semester,
-                          "state": state, "is_listed": is_listed, "channel_id": cid}
+        channel_config = {
+            "course": course,
+            "name": name,
+            "category": channel.category_id,
+            "semester": semester,
+            "state": state,
+            "is_listed": is_listed,
+            "channel_id": cid,
+        }
         if self.groups["groups"].get(cid):
             channel_config.update(self.groups["groups"].get(cid))
         return channel_config
@@ -260,21 +283,19 @@ class LearningGroups(commands.Cog):
             try:
                 message = await channel.fetch_message(info_message_id)
                 await message.delete()
-            except (discord.NotFound, discord.Forbidden):
+            except discord.NotFound, discord.Forbidden:
                 pass
 
         info_message_ids = []
 
-        msg = f"**Lerngruppen**\n\n"
+        msg = "**Lerngruppen**\n\n"
         course_msg = ""
         sorted_channels = sorted(self.channels.values(), key=lambda channel: f"{channel['course']}-{channel['name']}")
-        open_channels = [channel for channel in sorted_channels if channel['state'] in [GroupState.OPEN]
-                         or channel['is_listed']]
+        open_channels = [channel for channel in sorted_channels if channel["state"] in [GroupState.OPEN] or channel["is_listed"]]
         courseheader = None
         no_headers = []
         for lg_channel in open_channels:
-
-            if lg_channel['course'] != courseheader:
+            if lg_channel["course"] != courseheader:
                 if len(msg) + len(course_msg) > self.msg_max_len:
                     message = await channel.send(msg)
                     info_message_ids.append(message.id)
@@ -283,19 +304,19 @@ class LearningGroups(commands.Cog):
                 else:
                     msg += course_msg
                     course_msg = ""
-                header = self.course_header(lg_channel['course'])
+                header = self.course_header(lg_channel["course"])
                 if header:
                     course_msg += f"**{header}**\n"
                 else:
                     course_msg += f"**{lg_channel['course']} - -------------------------------------**\n"
-                    no_headers.append(lg_channel['course'])
-                courseheader = lg_channel['course']
+                    no_headers.append(lg_channel["course"])
+                courseheader = lg_channel["course"]
 
             course_msg += f"    <#{lg_channel['channel_id']}>"
 
-            if lg_channel['is_listed'] and lg_channel['state'] == GroupState.PRIVATE:
-                group_config = self.groups["groups"].get(lg_channel['channel_id'])
-                if group_config and (organizer_id := group_config.get('organizer_id')):
+            if lg_channel["is_listed"] and lg_channel["state"] == GroupState.PRIVATE:
+                group_config = self.groups["groups"].get(lg_channel["channel_id"])
+                if group_config and (organizer_id := group_config.get("organizer_id")):
                     user = self.bot.get_user(organizer_id) or await self.bot.fetch_user(organizer_id)
                     course_msg += f" **@{user.name}**"
                 course_msg += f"\n       **↳** `/lg join id:{lg_channel['channel_id']}`"
@@ -312,7 +333,8 @@ class LearningGroups(commands.Cog):
         if len(no_headers) > 0:
             await self.send_to_support_channel(
                 f"In der Lerngruppenübersicht fehlen noch Überschriften für die folgenden Module: "
-                f"**{', '.join(no_headers)}**. Diese können mit `/lg-admin header` ergänzt werden.")
+                f"**{', '.join(no_headers)}**. Diese können mit `/lg-admin header` ergänzt werden."
+            )
         info_message_ids.append(message.id)
         self.groups["messageids"] = info_message_ids
         await self.save_groups()
@@ -339,8 +361,7 @@ class LearningGroups(commands.Cog):
         self.groups["groups"][str(channel.id)]["last_rename"] = int(time.time())
         await channel.edit(name=self.full_channel_name(channel_config))
         category = await self.category_of_channel(channel_config["state"])
-        await self.move_channel(channel, category,
-                                sync=channel_config["state"] in [GroupState.OPEN, GroupState.CLOSED])
+        await self.move_channel(channel, category, sync=channel_config["state"] in [GroupState.OPEN, GroupState.CLOSED])
         await self.save_groups()
         await self.update_statusmessage()
 
@@ -365,45 +386,43 @@ class LearningGroups(commands.Cog):
         return await category.create_text_channel(self.full_channel_name(channel_config))
 
     async def setup_group_channel(self, channel: discord.TextChannel, channel_config):
-        self.groups["groups"][str(channel.id)] = {
-            "organizer_id": channel_config["organizer_id"],
-            "last_rename": int(time.time())
-        }
+        self.groups["groups"][str(channel.id)] = {"organizer_id": channel_config["organizer_id"], "last_rename": int(time.time())}
         await self.save_groups()
         if channel_config["state"] is GroupState.PRIVATE:
             await self.update_permissions(channel, GroupState.PRIVATE)
         await self.move_channel(channel, channel.category, False)
 
-        await channel.send(f"👋 <@{channel_config['organizer_id']}>, hier ist deine neue Lerngruppe!\n"
-                           "\n"
-                           "## Botbefehle für die Organisatorin\n"
-                           "### Lerngruppenstatus und -sichtbarkeit\n"
-                           "Öffentliche Lerngruppen sind für Beitrittsanfragen\n"
-                           "- offen (🌲) oder\n"
-                           "- geschlossen (🛑).\n"
-                           "Ansonsten können sie privat (🚪) sein -> der Lerngruppenkanal ist nur für die Mitglieder "
-                           "(und die Mods) sichtbar.\n"
-                           "\n"
-                           "Befehle zum Statuswechsel:\n"
-                           "- `/lg status`: Stellt die Lerngruppe auf offen, geschlossen oder privat.\n"
-                           f"- `/lg show` / `/lg hide`: Private Lerngruppe wird in der Lerngruppenliste im "
-                           f"<#{self.channel_info}> Kanal aufgenommen / entfernt.\n"
-                           "### Verwaltung der Mitgliedsliste\n"
-                           "- `/lg add-member`: Fügt ein Mitglied zur Lerngruppe hinzu.\n"
-                           "- `/lg remove-member`: Entfernt ein Mitglied aus der Lerngruppe.\n"
-                           "- `/lg organizer`: Übergibt die Organisation der Lerngruppe an eine andere Benutzerin.\n"
-                           "\n"
-                           "## Botbefehle für alle\n"
-                           "- `/lg members`: Zeigt die Organisatorin und die Mitglieder der Lerngruppe an.\n"
-                           "- `/lg leave`: Du verlässt die Lerngruppe.\n"
-                           "- `/lg join`: Sendet eine Anfrage an die Organisatorin der Lerngruppe, um beizutreten.\n"
-                           "\n"
-                           "Mit dem nachfolgenden Kommando kann eine Kommilitonin darum bitten, in die Lerngruppe "
-                           "aufgenommen zu werden, wenn die Gruppe privat ist.\n"
-                           f"`/lg join id:{channel.id}`\n"
-                           "*PS: Manche Kommandos werden von Discord eingeschränkt und können nur einmal alle "
-                           "5 Minuten ausgeführt werden.*\n"
-                           )
+        await channel.send(
+            f"👋 <@{channel_config['organizer_id']}>, hier ist deine neue Lerngruppe!\n"
+            "\n"
+            "## Botbefehle für die Organisatorin\n"
+            "### Lerngruppenstatus und -sichtbarkeit\n"
+            "Öffentliche Lerngruppen sind für Beitrittsanfragen\n"
+            "- offen (🌲) oder\n"
+            "- geschlossen (🛑).\n"
+            "Ansonsten können sie privat (🚪) sein -> der Lerngruppenkanal ist nur für die Mitglieder "
+            "(und die Mods) sichtbar.\n"
+            "\n"
+            "Befehle zum Statuswechsel:\n"
+            "- `/lg status`: Stellt die Lerngruppe auf offen, geschlossen oder privat.\n"
+            f"- `/lg show` / `/lg hide`: Private Lerngruppe wird in der Lerngruppenliste im "
+            f"<#{self.channel_info}> Kanal aufgenommen / entfernt.\n"
+            "### Verwaltung der Mitgliedsliste\n"
+            "- `/lg add-member`: Fügt ein Mitglied zur Lerngruppe hinzu.\n"
+            "- `/lg remove-member`: Entfernt ein Mitglied aus der Lerngruppe.\n"
+            "- `/lg organizer`: Übergibt die Organisation der Lerngruppe an eine andere Benutzerin.\n"
+            "\n"
+            "## Botbefehle für alle\n"
+            "- `/lg members`: Zeigt die Organisatorin und die Mitglieder der Lerngruppe an.\n"
+            "- `/lg leave`: Du verlässt die Lerngruppe.\n"
+            "- `/lg join`: Sendet eine Anfrage an die Organisatorin der Lerngruppe, um beizutreten.\n"
+            "\n"
+            "Mit dem nachfolgenden Kommando kann eine Kommilitonin darum bitten, in die Lerngruppe "
+            "aufgenommen zu werden, wenn die Gruppe privat ist.\n"
+            f"`/lg join id:{channel.id}`\n"
+            "*PS: Manche Kommandos werden von Discord eingeschränkt und können nur einmal alle "
+            "5 Minuten ausgeführt werden.*\n"
+        )
         await self.update_statusmessage()
 
     async def send_to_support_channel(self, message: str):
@@ -421,16 +440,18 @@ class LearningGroups(commands.Cog):
         if not users.get(mid):
             users[mid] = True
             if send_message:
-                await utils.send_dm(member, f"Du wurdest in die Lerngruppe <#{channel.id}> aufgenommen. "
-                                            "Viel Spass beim gemeinsamen Lernen!\n"
-                                            "Dieser Link führt dich direkt zum Lerngruppenkanal. "
-                                            "Diese Nachricht kannst du in unserer Unterhaltung mit Rechtsklick "
-                                            "anpinnen, wenn du möchtest.")
+                await utils.send_dm(
+                    member,
+                    f"Du wurdest in die Lerngruppe <#{channel.id}> aufgenommen. "
+                    "Viel Spass beim gemeinsamen Lernen!\n"
+                    "Dieser Link führt dich direkt zum Lerngruppenkanal. "
+                    "Diese Nachricht kannst du in unserer Unterhaltung mit Rechtsklick "
+                    "anpinnen, wenn du möchtest.",
+                )
 
         await self.save_groups()
 
-    async def remove_member_from_group(self, channel: discord.TextChannel, member: discord.Member,
-                                       send_message=True):
+    async def remove_member_from_group(self, channel: discord.TextChannel, member: discord.Member, send_message=True):
         group_config = self.get_group_config(channel)
         users = group_config.get("users")
         if not users:
@@ -454,7 +475,7 @@ class LearningGroups(commands.Cog):
 
         overwrites = {
             mods: discord.PermissionOverwrite(read_messages=True),
-            guild.default_role: discord.PermissionOverwrite(read_messages=False)
+            guild.default_role: discord.PermissionOverwrite(read_messages=False),
         }
         if bot_role_id := os.getenv("DISCORD_BOT_ROLE"):
             overwrites[guild.get_role(int(bot_role_id))] = discord.PermissionOverwrite(read_messages=True)
@@ -465,7 +486,8 @@ class LearningGroups(commands.Cog):
         user_ids = [group_config["organizer_id"]] + list(group_config.get("users", {}).keys())
         for user_id in user_ids:
             overwrites[discord.Object(id=int(user_id), type=discord.Member)] = discord.PermissionOverwrite(
-                read_messages=True, create_public_threads=True)
+                read_messages=True, create_public_threads=True
+            )
 
         return overwrites
 
@@ -476,15 +498,22 @@ class LearningGroups(commands.Cog):
         module="Nummer des Moduls, wie von der FernUni angegeben (ohne führende Nullen).",
         name="Ein frei wählbarer Name für die Lerngruppe.",
         semester="Das Semester, für welches diese Lerngruppe erstellt werden soll. sose oder wise gefolgt von der "
-                 "zweistelligen Jahreszahl (z. B. sose22).",
+        "zweistelligen Jahreszahl (z. B. sose22).",
         state="Gibt an, ob die Lerngruppe für weitere Lernwillige geöffnet ist (offen) oder nicht (geschlossen) oder "
-              "ob es sich um eine private Lerngruppe handelt (privat).")
-    async def cmd_create(self, interaction: Interaction, module: app_commands.Range[int, 1], name: str,
-                         semester: str, state: LearningGroupState):
+        "ob es sich um eine private Lerngruppe handelt (privat).",
+    )
+    async def cmd_create(
+        self, interaction: Interaction, module: app_commands.Range[int, 1], name: str, semester: str, state: LearningGroupState
+    ):
         await interaction.response.defer(ephemeral=True)
-        channel_config = {"organizer_id": interaction.user.id, "course": str(module),
-                          "name": self.normalize_name(name), "semester": self.normalize_semester(semester),
-                          "state": GroupState(state.value), "is_listed": False}
+        channel_config = {
+            "organizer_id": interaction.user.id,
+            "course": str(module),
+            "name": self.normalize_name(name),
+            "semester": self.normalize_semester(semester),
+            "state": GroupState(state.value),
+            "is_listed": False,
+        }
 
         if error := self.validate_channel_config(channel_config):
             await interaction.edit_original_response(content=error)
@@ -497,10 +526,12 @@ class LearningGroups(commands.Cog):
             _log.exception(f"Creating learning group #{channel_name} failed")
             await interaction.edit_original_response(
                 content="Die Lerngruppe konnte leider nicht erstellt werden. Das Mod-Team wurde informiert und "
-                        "meldet sich bei dir.")
+                "meldet sich bei dir."
+            )
             await self.send_to_support_channel(
                 f"⚠️ Die Lerngruppe **#{channel_name}** von {interaction.user.mention} konnte nicht erstellt "
-                f"werden:\n```{str(error)[:1500]}```")
+                f"werden:\n```{str(error)[:1500]}```"
+            )
             return
 
         try:
@@ -509,15 +540,16 @@ class LearningGroups(commands.Cog):
             _log.exception(f"Setting up learning group {channel.name} ({channel.id}) failed")
             await interaction.edit_original_response(
                 content=f"Die Lerngruppe {channel.mention} wurde erstellt, aber bei der Einrichtung ist ein Fehler "
-                        f"aufgetreten. Das Mod-Team wurde informiert und kümmert sich darum.")
+                f"aufgetreten. Das Mod-Team wurde informiert und kümmert sich darum."
+            )
             await self.send_to_support_channel(
                 f"⚠️ Die Lerngruppe {channel.mention} von {interaction.user.mention} wurde erstellt, aber die "
-                f"Einrichtung ist fehlgeschlagen:\n```{str(error)[:1500]}```")
+                f"Einrichtung ist fehlgeschlagen:\n```{str(error)[:1500]}```"
+            )
             return
 
         await interaction.edit_original_response(content=f"Deine Lerngruppe {channel.mention} wurde erstellt.")
-        await self.send_to_support_channel(
-            f"{interaction.user.mention} hat die Lerngruppe {channel.mention} erstellt.")
+        await self.send_to_support_channel(f"{interaction.user.mention} hat die Lerngruppe {channel.mention} erstellt.")
 
     @lg.command(name="show", description="Zeigt eine private Lerngruppe in der Lerngruppenliste an.")
     async def cmd_show(self, interaction: Interaction):
@@ -540,17 +572,19 @@ class LearningGroups(commands.Cog):
         if channel_config["state"] == GroupState.OPEN:
             await interaction.edit_original_response(
                 content="Offene Lerngruppen werden immer in der Lerngruppenliste angezeigt. Mit `/lg status` kannst "
-                        "du die Lerngruppe auf privat stellen.")
+                "du die Lerngruppe auf privat stellen."
+            )
             return
         if channel_config["state"] == GroupState.CLOSED:
             await interaction.edit_original_response(
                 content="Nur private Lerngruppen können in der Lerngruppenliste angezeigt oder daraus entfernt "
-                        "werden. Mit `/lg status` kannst du den Status der Lerngruppe ändern.")
+                "werden. Mit `/lg status` kannst du den Status der Lerngruppe ändern."
+            )
             return
         if channel_config["is_listed"] == is_listed:
             await interaction.edit_original_response(
-                content=f"Die Lerngruppe wird bereits {'' if is_listed else 'nicht '}in der Lerngruppenliste "
-                        f"angezeigt.")
+                content=f"Die Lerngruppe wird bereits {'' if is_listed else 'nicht '}in der Lerngruppenliste angezeigt."
+            )
             return
         if seconds := self.rename_cooldown(interaction.channel):
             await interaction.edit_original_response(content=self.rename_cooldown_message(seconds))
@@ -558,12 +592,14 @@ class LearningGroups(commands.Cog):
 
         await self.set_channel_listing(interaction.channel, is_listed)
         await interaction.edit_original_response(
-            content=f"Die Lerngruppe wird nun {'' if is_listed else 'nicht mehr '}in der Lerngruppenliste angezeigt.")
+            content=f"Die Lerngruppe wird nun {'' if is_listed else 'nicht mehr '}in der Lerngruppenliste angezeigt."
+        )
 
     @lg.command(name="status", description="Stellt die Lerngruppe auf offen, geschlossen oder privat.")
     @app_commands.describe(
         state="offen: für alle sichtbar und offen für neue Mitglieder. geschlossen: für alle sichtbar, aber keine "
-              "neuen Mitglieder. privat: nur für Mitglieder sichtbar.")
+        "neuen Mitglieder. privat: nur für Mitglieder sichtbar."
+    )
     async def cmd_status(self, interaction: Interaction, state: LearningGroupState):
         await interaction.response.defer(ephemeral=True)
         if not await self.ensure_group_channel(interaction):
@@ -600,7 +636,8 @@ class LearningGroups(commands.Cog):
             return
         if self.is_group_organizer(channel, new_organizer):
             await interaction.edit_original_response(
-                content=f"{new_organizer.mention} ist bereits die Organisatorin dieser Lerngruppe.")
+                content=f"{new_organizer.mention} ist bereits die Organisatorin dieser Lerngruppe."
+            )
             return
 
         group_config = self.get_group_config(channel)
@@ -615,10 +652,11 @@ class LearningGroups(commands.Cog):
         await interaction.edit_original_response(content="Die Organisation der Lerngruppe wurde übergeben.")
 
     @lg.command(name="add-member", description="Fügt eine Benutzerin zu einer Lerngruppe hinzu.")
-    @app_commands.describe(member="Die Benutzerin, die zur Lerngruppe hinzugefügt werden soll.",
-                           channel="Der Lerngruppenkanal, falls das Kommando außerhalb der Lerngruppe genutzt wird.")
-    async def cmd_add_member(self, interaction: Interaction, member: discord.Member,
-                             channel: discord.TextChannel = None):
+    @app_commands.describe(
+        member="Die Benutzerin, die zur Lerngruppe hinzugefügt werden soll.",
+        channel="Der Lerngruppenkanal, falls das Kommando außerhalb der Lerngruppe genutzt wird.",
+    )
+    async def cmd_add_member(self, interaction: Interaction, member: discord.Member, channel: discord.TextChannel = None):
         await interaction.response.defer(ephemeral=True)
         channel = channel or interaction.channel
         if not await self.ensure_group_channel(interaction, channel):
@@ -631,19 +669,20 @@ class LearningGroups(commands.Cog):
             return
         if self.is_group_organizer(channel, member) or self.is_group_member(channel, member):
             await interaction.edit_original_response(
-                content=f"{member.mention} ist bereits Mitglied der Lerngruppe {channel.mention}.")
+                content=f"{member.mention} ist bereits Mitglied der Lerngruppe {channel.mention}."
+            )
             return
 
         await self.add_member_to_group(channel, member)
         await self.update_permissions(channel)
-        await interaction.edit_original_response(
-            content=f"{member.mention} wurde der Lerngruppe {channel.mention} hinzugefügt.")
+        await interaction.edit_original_response(content=f"{member.mention} wurde der Lerngruppe {channel.mention} hinzugefügt.")
 
     @lg.command(name="remove-member", description="Entfernt eine Benutzerin aus einer Lerngruppe.")
-    @app_commands.describe(member="Die Benutzerin, die aus der Lerngruppe entfernt werden soll.",
-                           channel="Der Lerngruppenkanal, falls das Kommando außerhalb der Lerngruppe genutzt wird.")
-    async def cmd_remove_member(self, interaction: Interaction, member: discord.Member,
-                                channel: discord.TextChannel = None):
+    @app_commands.describe(
+        member="Die Benutzerin, die aus der Lerngruppe entfernt werden soll.",
+        channel="Der Lerngruppenkanal, falls das Kommando außerhalb der Lerngruppe genutzt wird.",
+    )
+    async def cmd_remove_member(self, interaction: Interaction, member: discord.Member, channel: discord.TextChannel = None):
         await interaction.response.defer(ephemeral=True)
         channel = channel or interaction.channel
         if not await self.ensure_group_channel(interaction, channel):
@@ -654,17 +693,18 @@ class LearningGroups(commands.Cog):
         if self.is_group_organizer(channel, member):
             await interaction.edit_original_response(
                 content="Die Organisatorin kann nicht aus der Lerngruppe entfernt werden. Übergib die Organisation "
-                        "vorher mit `/lg organizer` an eine andere Benutzerin.")
+                "vorher mit `/lg organizer` an eine andere Benutzerin."
+            )
             return
         if not self.is_group_member(channel, member):
             await interaction.edit_original_response(
-                content=f"{member.mention} ist kein Mitglied der Lerngruppe {channel.mention}.")
+                content=f"{member.mention} ist kein Mitglied der Lerngruppe {channel.mention}."
+            )
             return
 
         await self.remove_member_from_group(channel, member)
         await self.update_permissions(channel)
-        await interaction.edit_original_response(
-            content=f"{member.mention} wurde aus der Lerngruppe {channel.mention} entfernt.")
+        await interaction.edit_original_response(content=f"{member.mention} wurde aus der Lerngruppe {channel.mention} entfernt.")
 
     @lg.command(name="members", description="Zeigt die Organisatorin und die Mitglieder der Lerngruppe an.")
     @app_commands.describe(public="Sichtbarkeit der Ausgabe: für alle Mitglieder oder nur für dich.")
@@ -684,7 +724,8 @@ class LearningGroups(commands.Cog):
 
         await interaction.edit_original_response(
             content=f"Organisatorin: **{organizer}**\nMitglieder: {', '.join(members) if members else 'Keine'}",
-            allowed_mentions=discord.AllowedMentions.none())
+            allowed_mentions=discord.AllowedMentions.none(),
+        )
 
     @lg.command(name="join", description="Fragt bei der Organisatorin einer Lerngruppe um Aufnahme an.")
     @app_commands.describe(id="Die ID der Lerngruppe. Ohne Angabe wird die Lerngruppe genutzt, in der du dich befindest.")
@@ -705,16 +746,22 @@ class LearningGroups(commands.Cog):
             await interaction.edit_original_response(content="Du bist bereits Mitglied dieser Lerngruppe.")
             return
 
-        embed = discord.Embed(title="Jemand möchte deiner Lerngruppe beitreten!",
-                              description=f"{interaction.user.mention} möchte gerne der Lerngruppe "
-                                          f"**#{channel.name}** beitreten.",
-                              color=19607)
+        embed = discord.Embed(
+            title="Jemand möchte deiner Lerngruppe beitreten!",
+            description=f"{interaction.user.mention} möchte gerne der Lerngruppe **#{channel.name}** beitreten.",
+            color=19607,
+        )
         embed.add_field(name="Anfrage von", value=interaction.user.mention)
-        await channel.send(f"<@{group_config.get('organizer_id')}>, du wirst gebraucht. "
-                           f"Anfrage von {interaction.user.mention}:", embed=embed, view=JoinRequestView(self))
-        await interaction.edit_original_response(content=f"Deine Anfrage wurde an **#{channel.name}** gesendet. "
-                                                         "Sobald die Organisatorin der Lerngruppe darüber "
-                                                         "entschieden hat, bekommst du Bescheid.")
+        await channel.send(
+            f"<@{group_config.get('organizer_id')}>, du wirst gebraucht. Anfrage von {interaction.user.mention}:",
+            embed=embed,
+            view=JoinRequestView(self),
+        )
+        await interaction.edit_original_response(
+            content=f"Deine Anfrage wurde an **#{channel.name}** gesendet. "
+            "Sobald die Organisatorin der Lerngruppe darüber "
+            "entschieden hat, bekommst du Bescheid."
+        )
 
     @lg.command(name="leave", description="Du verlässt die Lerngruppe.")
     async def cmd_leave(self, interaction: Interaction):
@@ -724,8 +771,9 @@ class LearningGroups(commands.Cog):
         if self.is_group_organizer(interaction.channel, interaction.user):
             await interaction.edit_original_response(
                 content="Du kannst nicht aus deiner eigenen Lerngruppe flüchten. Gib erst die Verantwortung mit "
-                        "`/lg organizer` ab. Falls deine Kommilitonys und du den Kanal nicht mehr braucht, dann "
-                        "pinge bitte die Mods (mit `@Mod`) an, damit sie ihn archivieren :door:")
+                "`/lg organizer` ab. Falls deine Kommilitonys und du den Kanal nicht mehr braucht, dann "
+                "pinge bitte die Mods (mit `@Mod`) an, damit sie ihn archivieren :door:"
+            )
             return
         if not self.is_group_member(interaction.channel, interaction.user):
             await interaction.edit_original_response(content="Du bist kein Mitglied dieser Lerngruppe.")
@@ -745,25 +793,28 @@ class LearningGroups(commands.Cog):
         await self.update_statusmessage()
         await interaction.edit_original_response(content="Die Lerngruppenliste wurde aktualisiert.")
 
-    @lg_admin.command(name="update-permissions",
-                      description="Setzt die Berechtigungen aller privaten Lerngruppen neu.")
+    @lg_admin.command(name="update-permissions", description="Setzt die Berechtigungen aller privaten Lerngruppen neu.")
     @utils.mod_only()
     async def cmd_update_permissions(self, interaction: Interaction):
         await interaction.response.defer(ephemeral=True)
         await self.update_channels()
-        private_channels = [channel_config for channel_config in self.channels.values()
-                            if channel_config["state"] == GroupState.PRIVATE]
+        private_channels = [
+            channel_config for channel_config in self.channels.values() if channel_config["state"] == GroupState.PRIVATE
+        ]
         for channel_config in private_channels:
             channel = await self.get_channel(channel_config["channel_id"])
             await self.update_permissions(channel, GroupState.PRIVATE)
         await interaction.edit_original_response(
-            content=f"Die Berechtigungen von {len(private_channels)} privaten Lerngruppen wurden aktualisiert.")
+            content=f"Die Berechtigungen von {len(private_channels)} privaten Lerngruppen wurden aktualisiert."
+        )
 
-    @lg_admin.command(name="header",
-                      description="Fügt eine Überschrift für ein Modul in der Lerngruppenliste hinzu oder ändert sie.")
+    @lg_admin.command(
+        name="header", description="Fügt eine Überschrift für ein Modul in der Lerngruppenliste hinzu oder ändert sie."
+    )
     @app_commands.describe(
         module="Nummer des Moduls, wie von der FernUni angegeben (ohne führende Nullen).",
-        name="Ein frei wählbarer Text (darf Leerzeichen enthalten).")
+        name="Ein frei wählbarer Text (darf Leerzeichen enthalten).",
+    )
     @utils.mod_only()
     async def cmd_header(self, interaction: Interaction, module: app_commands.Range[int, 1], name: str):
         await interaction.response.defer()
@@ -783,7 +834,8 @@ class LearningGroups(commands.Cog):
         name = self.normalize_name(name)
         if not name:
             await interaction.edit_original_response(
-                content="Der Name der Lerngruppe darf nur aus Buchstaben, Zahlen und Bindestrichen bestehen.")
+                content="Der Name der Lerngruppe darf nur aus Buchstaben, Zahlen und Bindestrichen bestehen."
+            )
             return
         if seconds := self.rename_cooldown(interaction.channel):
             await interaction.edit_original_response(content=self.rename_cooldown_message(seconds))
@@ -801,8 +853,9 @@ class LearningGroups(commands.Cog):
             return
 
         view = ConfirmView(interaction.user.id, "Archivieren")
-        await interaction.response.send_message(f"Soll die Lerngruppe {channel.mention} wirklich archiviert werden?",
-                                                view=view, ephemeral=True)
+        await interaction.response.send_message(
+            f"Soll die Lerngruppe {channel.mention} wirklich archiviert werden?", view=view, ephemeral=True
+        )
         await view.wait()
         if not view.confirmed:
             await interaction.edit_original_response(content="Archivierung abgebrochen.", view=None)
@@ -823,7 +876,8 @@ class LearningGroups(commands.Cog):
             return
         if not self.is_organizer_or_mod(channel, interaction.user):
             await interaction.response.send_message(
-                "Nur die Organisatorin der Lerngruppe kann über Beitrittsanfragen entscheiden.", ephemeral=True)
+                "Nur die Organisatorin der Lerngruppe kann über Beitrittsanfragen entscheiden.", ephemeral=True
+            )
             return
 
         await interaction.response.defer(ephemeral=True, thinking=True)
@@ -831,8 +885,7 @@ class LearningGroups(commands.Cog):
         requester = await self.get_member(channel.guild, requester_id)
 
         if not requester:
-            await interaction.followup.send("Die anfragende Benutzerin ist nicht mehr auf dem Server.",
-                                            ephemeral=True)
+            await interaction.followup.send("Die anfragende Benutzerin ist nicht mehr auf dem Server.", ephemeral=True)
         elif confirmed:
             await self.add_member_to_group(channel, requester)
             await self.update_permissions(channel)

@@ -1,5 +1,11 @@
 .git
-__pycache__
+.github
+.idea
+.venv
+**/__pycache__
 *.pyc
 .env
 data/
+db.sqlite3
+images/
+sounds/

@@ -1,6 +1,6 @@
 import os
 
-from discord import ButtonStyle, Embed, User, Member, app_commands
+from discord import ButtonStyle, Embed, Member, User, app_commands
 from dotenv import load_dotenv
 
 from views.dialog_view import DialogView
@@ -11,7 +11,7 @@ MAX_MESSAGE_LEN = 2000
 
 
 async def send_dm(user, message, embed=None):
-    """ Send DM to a user/member """
+    """Send DM to a user/member"""
 
     try:
         if type(user) is User or type(user) is Member:
@@ -19,7 +19,7 @@ async def send_dm(user, message, embed=None):
                 await user.create_dm()
 
             return await user.dm_channel.send(message, embed=embed)
-    except:
+    except Exception:
         print(f"Cannot send DM to {user} with text: {message}")
 
 
@@ -39,10 +39,14 @@ def mod_only():
 
 
 async def confirm(channel, title, description, message="", custom_prefix="", callback=None):
-    embed = Embed(title=title,
-                  description=description,
-                  color=19607)
-    return await channel.send(message, embed=embed, view=DialogView([
-        {"emoji": "👍", "custom_id": f"{custom_prefix}_yes", "style": ButtonStyle.green},
-        {"emoji": "👎", "custom_id": f"{custom_prefix}_no", "style": ButtonStyle.red},
-    ]))
+    embed = Embed(title=title, description=description, color=19607)
+    return await channel.send(
+        message,
+        embed=embed,
+        view=DialogView(
+            [
+                {"emoji": "👍", "custom_id": f"{custom_prefix}_yes", "style": ButtonStyle.green},
+                {"emoji": "👎", "custom_id": f"{custom_prefix}_no", "style": ButtonStyle.red},
+            ]
+        ),
+    )

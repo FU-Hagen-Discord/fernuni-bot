@@ -1,0 +1,14 @@
+# Categories for "Generate release notes" on GitHub releases. Pull requests are sorted by their labels;
+# the first matching category wins. Pull requests without a matching label end up under "Sonstiges".
+changelog:
+  categories:
+    - title: Neue Funktionen
+      labels: ["new feature", "enhancement"]
+    - title: Fehlerbehebungen
+      labels: ["bug"]
+    - title: Wartung und Dokumentation
+      labels: ["maintenance", "documentation"]
+    - title: Abhängigkeiten
+      labels: ["dependencies"]
+    - title: Sonstiges
+      labels: ["*"]

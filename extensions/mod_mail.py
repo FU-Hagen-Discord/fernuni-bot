@@ -1,8 +1,7 @@
 import io
-from typing import List
 
 import discord
-from discord import Message, Guild
+from discord import Guild, Message
 from discord.ext import commands
 
 from views.mod_mail_view import ModMailView
@@ -25,7 +24,8 @@ class ModMail(commands.Cog):
             else:
                 await message.channel.send(
                     "Um deine Nachricht an die Moderation des richtigen Server weiterleiten zu können musst du hier bitte den gewünschten Server auswählen.",
-                    view=ModMailView(guilds, message, self.send_modmail))
+                    view=ModMailView(guilds, message, self.send_modmail),
+                )
 
     async def send_modmail(self, guild: Guild, orig_message: Message) -> None:
         channel_id = self.bot.get_settings(guild.id).modmail_channel_id
@@ -42,11 +42,13 @@ class ModMail(commands.Cog):
             await channel.send(orig_message.content, files=files, stickers=orig_message.stickers)
         except discord.Forbidden:
             await channel.send(f"{orig_message.content}\n+ Sticker:\n{orig_message.stickers[0].url}", files=files)
-        await orig_message.channel.send(f"Vielen Dank für deine Nachricht. Ich habe deine Nachricht an die Moderation "
-                                        f"des Servers {guild.name} weitergeleitet. Es wird sich so schnell wie "
-                                        f"möglich jemand bei dir melden.")
+        await orig_message.channel.send(
+            f"Vielen Dank für deine Nachricht. Ich habe deine Nachricht an die Moderation "
+            f"des Servers {guild.name} weitergeleitet. Es wird sich so schnell wie "
+            f"möglich jemand bei dir melden."
+        )
 
-    async def find_guilds(self, user: discord.User) -> List[discord.Guild]:
+    async def find_guilds(self, user: discord.User) -> list[discord.Guild]:
         guilds = []
 
         for guild in self.bot.guilds:
