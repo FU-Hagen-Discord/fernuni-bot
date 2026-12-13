@@ -142,4 +142,5 @@ async def on_thread_create(thread: Thread) -> None:
     _log.warning("Thread notification for %s failed after %d attempts", thread.id, THREAD_NOTIFICATION_RETRIES)
 
 
-bot.run(TOKEN)
+if __name__ == "__main__":
+    bot.run(TOKEN)

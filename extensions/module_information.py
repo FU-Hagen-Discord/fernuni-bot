@@ -49,7 +49,7 @@ class ModuleInformation(commands.GroupCog, name="module", description="Modulinfo
             try:
                 number = re.search(r"^(\d*)-", channel.name)[1]
             except TypeError:
-                raise NoCourseChannelError
+                raise NoCourseChannelError from None
 
         # At this point we can be sure to have a number. Either passed in from the user as argument or from the channel name
         return ModuleTransformer.resolve_module(int(number))

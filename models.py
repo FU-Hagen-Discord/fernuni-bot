@@ -49,8 +49,8 @@ class LinkCategory(BaseModel):
 
     @classmethod
     def has_links(cls, channel: int, category: str = None) -> bool:
-        for category in cls.get_categories(channel, category=category):
-            if category.links.count() > 0:
+        for link_category in cls.get_categories(channel, category=category):
+            if link_category.links.count() > 0:
                 return True
 
         return False

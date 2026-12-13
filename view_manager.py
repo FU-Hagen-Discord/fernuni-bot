@@ -18,7 +18,7 @@ class ViewManager:
             try:
                 view = self.build_view(view_id)
                 self.bot.add_view(view)
-            except:
+            except Exception:
                 pass
 
     def save(self):
@@ -35,7 +35,7 @@ class ViewManager:
     def register(self, key, func):
         self.functions[key] = func
 
-    async def confirm(self, channel, title, description, custom_prefix, message="", fields=[], callback_key: str = None):
+    async def confirm(self, channel, title, description, custom_prefix, message="", fields=None, callback_key: str = None):
         return await self.dialog(
             channel=channel,
             title=title,
@@ -49,9 +49,9 @@ class ViewManager:
             ],
         )
 
-    async def dialog(self, channel, title, description, message="", fields=[], buttons=None, callback_key: str = None):
+    async def dialog(self, channel, title, description, message="", fields=None, buttons=None, callback_key: str = None):
         embed = discord.Embed(title=title, description=description, color=19607)
-        for field in fields:
+        for field in fields or []:
             embed.add_field(**field)
         return await channel.send(message, embed=embed, view=self.view(buttons, callback_key))
 

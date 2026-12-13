@@ -1,3 +1,4 @@
+import asyncio
 import json
 import logging
 import os
@@ -128,8 +129,13 @@ class LearningGroups(commands.Cog):
 
     async def save_groups(self):
         await self.update_channels()
+        # Serialize on the event loop (consistent snapshot), write in a thread (no blocking I/O on the loop)
+        data = json.dumps(self.groups)
+        await asyncio.to_thread(self._write_group_file, data)
+
+    def _write_group_file(self, data: str):
         with open(self.group_file, mode="w") as group_file:
-            json.dump(self.groups, group_file)
+            group_file.write(data)
 
     # Helper methods
 
@@ -277,7 +283,7 @@ class LearningGroups(commands.Cog):
             try:
                 message = await channel.fetch_message(info_message_id)
                 await message.delete()
-            except (discord.NotFound, discord.Forbidden):
+            except discord.NotFound, discord.Forbidden:
                 pass
 
         info_message_ids = []

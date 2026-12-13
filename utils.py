@@ -19,7 +19,7 @@ async def send_dm(user, message, embed=None):
                 await user.create_dm()
 
             return await user.dm_channel.send(message, embed=embed)
-    except:
+    except Exception:
         print(f"Cannot send DM to {user} with text: {message}")
 
 

@@ -1,6 +1,6 @@
 services:
   bot:
-    image: fernuni-bot:latest
+    image: ghcr.io/fu-hagen-discord/fernuni-bot:develop
     container_name: fernuni-bot
     user: "${USERID}:${GROUPID}"
     env_file: ${HOME}/.env
