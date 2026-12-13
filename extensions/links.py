@@ -4,6 +4,8 @@ from discord.ext import commands
 import models
 from modals.link_modal import LinkCategoryModal, LinkModal
 
+NO_LINKS_MESSAGE = "Für diesen Channel sind noch keine Links hinterlegt."
+
 
 @app_commands.guild_only()
 class Links(commands.GroupCog, name="links", description="Linkverwaltung für Kanäle."):
@@ -14,7 +16,7 @@ class Links(commands.GroupCog, name="links", description="Linkverwaltung für Ka
     async def _ensure_has_links(self, interaction: Interaction) -> bool:
         """Prüft ob der Kanal Links hat. Sendet Fehlermeldung und gibt False zurück wenn nicht."""
         if not models.LinkCategory.has_links(interaction.channel_id):
-            await interaction.edit_original_response(content="Für diesen Channel sind noch keine Links hinterlegt.")
+            await interaction.edit_original_response(content=NO_LINKS_MESSAGE)
             return False
         return True
 
@@ -76,7 +78,7 @@ class Links(commands.GroupCog, name="links", description="Linkverwaltung für Ka
         await interaction.response.defer(ephemeral=not public)
 
         if not models.LinkCategory.has_links(interaction.channel_id):
-            await interaction.followup.send("Für diesen Channel sind noch keine Links hinterlegt.", ephemeral=not public)
+            await interaction.followup.send(NO_LINKS_MESSAGE, ephemeral=not public)
             return
 
         if category and not models.LinkCategory.has_links(interaction.channel_id, category=category):
@@ -137,9 +139,7 @@ class Links(commands.GroupCog, name="links", description="Linkverwaltung für Ka
             return
 
         if not models.LinkCategory.has_links(interaction.channel_id):
-            await interaction.response.send_message(
-                content="Für diesen Channel sind noch keine Links hinterlegt.", ephemeral=True
-            )
+            await interaction.response.send_message(content=NO_LINKS_MESSAGE, ephemeral=True)
             return
 
         if db_category := await self._get_category_or_error(interaction, category, respond_method="send"):

@@ -141,22 +141,21 @@ class Appointment(BaseModel):
 
     def get_embed(self, state: int) -> discord.Embed:
         attendees = self.attendees
-        description = (
-            (
-                f"- Durch Klicken auf Anmelden erhältst du eine Benachrichtigung zum Beginn des Termins"
-                f"{f', sowie {self.reminder} Minuten vorher' if self.reminder > 0 else ''}.\n"
-                f"- Durch Klicken auf Abmelden nimmst du deine vorherige Anmeldung wieder zurück und wirst "
-                f"nicht benachrichtigt."
+        description = ""
+        if state != 2:
+            reminder_note = f", sowie {self.reminder} Minuten vorher" if self.reminder > 0 else ""
+            description = (
+                "- Durch Klicken auf Anmelden erhältst du eine Benachrichtigung zum Beginn des Termins"
+                f"{reminder_note}.\n"
+                "- Durch Klicken auf Abmelden nimmst du deine vorherige Anmeldung wieder zurück und wirst "
+                "nicht benachrichtigt."
             )
-            if state != 2
-            else ""
-        )
-        emoji = "📅" if state == 0 else ("📣" if state == 1 else "✅")
+        emoji = {0: "📅", 1: "📣"}.get(state, "✅")
         embed = discord.Embed(
             title=f"{emoji} __{self.title}__ {'findet jetzt statt.' if state == 2 else ''}", description=description
         )
 
-        embed.color = Colour.green() if state == 0 else Colour.yellow() if state == 1 else 19607
+        embed.color = {0: Colour.green(), 1: Colour.yellow()}.get(state, 19607)
 
         if len(self.description) > 0:
             embed.add_field(name="Beschreibung", value=self.description, inline=False)

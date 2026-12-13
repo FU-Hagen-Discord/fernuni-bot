@@ -23,7 +23,7 @@ RUN --mount=from=uv,source=/uv,target=/usr/local/bin/uv \
     uv sync --locked --no-dev --no-install-project --no-build
 
 # Copy only what the bot needs at runtime
-COPY fernuni_bot.py models.py utils.py view_manager.py module_scraper.py json_import.py ./
+COPY fernuni_bot.py models.py utils.py view_manager.py module_scraper.py ./
 COPY extensions/ extensions/
 COPY modals/ modals/
 COPY transformers/ transformers/

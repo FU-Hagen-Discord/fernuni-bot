@@ -154,7 +154,7 @@ class LearningGroups(commands.Cog):
     def validate_channel_config(channel_config) -> str | None:
         if not channel_config["name"]:
             return "Fehler! Der Name der Lerngruppe darf nur aus Buchstaben, Zahlen und Bindestrichen bestehen."
-        if not re.match(r"^(sose|wise)[0-9]{2}$", channel_config["semester"]):
+        if not re.match(r"^(sose|wise)\d{2}$", channel_config["semester"]):
             return (
                 "Fehler! Das Semester muss mit **sose** oder **wise** angegeben werden, gefolgt von der "
                 "**zweistelligen Jahreszahl** (z. B. sose22)."
