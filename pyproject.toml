@@ -15,7 +15,7 @@ dependencies = [
     "emoji==2.15.0",
     "peewee==3.19.0",
     "PyNaCl==1.6.2",
-    "python-dotenv==1.2.2",
+    "python-dotenv==1.2.4",
 ]
 
 [tool.uv]
