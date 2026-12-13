@@ -1,13 +1,11 @@
-from typing import Optional
 from xml.etree.ElementTree import Element
 
 from aiohttp import ClientSession
-from bs4 import BeautifulSoup
-from discord import errors, Embed
-from discord.ext import commands, tasks
 from defusedxml.ElementTree import fromstring
+from discord import Embed, errors
+from discord.ext import commands, tasks
 
-from models import NewsFeed, NewsArticle, Settings
+from models import NewsArticle, NewsFeed
 
 
 def find_text(parent: Element, tag_name: str):
@@ -34,22 +32,21 @@ class News(commands.Cog):
         async with ClientSession() as session:
             async with session.get(feed.url) as response:
                 if response.status == 200:
-                    content = str(await response.read(), encoding='utf-8')
+                    content = str(await response.read(), encoding="utf-8")
                     root = fromstring(content)
-                    for article in root.iter('item'):
+                    for article in root.iter("item"):
                         if news_article := await self.parse_article_rss(article, feed):
                             await self.announce_news(news_article)
 
     @staticmethod
-    async def parse_article_rss(article: Element, feed: NewsFeed) -> Optional[NewsArticle]:
+    async def parse_article_rss(article: Element, feed: NewsFeed) -> NewsArticle | None:
         title = find_text(article, "title")
         link = find_text(article, "link")
         pub_date = find_text(article, "pubDate")
 
         if news_article := NewsArticle.get_or_none(link=link):
             if news_article.pub_date != pub_date:
-                news_article.update(title=title, pub_date=pub_date).where(
-                    NewsArticle.link == link).execute()
+                news_article.update(title=title, pub_date=pub_date).where(NewsArticle.link == link).execute()
                 return NewsArticle.get_or_none(link=link)
             else:
                 return None
@@ -62,8 +59,7 @@ class News(commands.Cog):
         try:
             channel = await self.bot.fetch_channel(settings.news_channel_id)
             embed = Embed(title=news_article.title, url=news_article.link)
-            await channel.send(
-                f":loudspeaker: <@&{news_role}> Neues aus der Fakultät", embed=embed)
+            await channel.send(f":loudspeaker: <@&{news_role}> Neues aus der Fakultät", embed=embed)
         except errors.NotFound:
             pass
 

@@ -3,7 +3,6 @@ from discord import ButtonStyle
 
 
 class DialogView(discord.ui.View):
-
     def __init__(self, buttons=None, callback=None):
         super().__init__(timeout=None)
         self.callback = callback
@@ -18,7 +17,7 @@ class DialogView(discord.ui.View):
             custom_id=config.get("custom_id", None),
             url=config.get("url", None),
             emoji=config.get("emoji", None),
-            row=config.get("row", None)
+            row=config.get("row", None),
         )
         button.value = config.get("value")
         if self.callback:

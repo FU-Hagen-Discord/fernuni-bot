@@ -1,15 +1,22 @@
 import io
 import uuid
-from datetime import timedelta, datetime
+from datetime import datetime, timedelta
 
 import discord
 from discord import Colour
-from peewee import ModelSelect, Model, IntegerField, CharField, SqliteDatabase, ForeignKeyField, DateTimeField, \
-    BooleanField, UUIDField
+from peewee import (
+    BooleanField,
+    CharField,
+    DateTimeField,
+    ForeignKeyField,
+    IntegerField,
+    Model,
+    ModelSelect,
+    SqliteDatabase,
+    UUIDField,
+)
 
-db = SqliteDatabase("data/db.sqlite3", pragmas={
-    'journal_mode': 'wal',
-    'cache_size': -1 * 64000})
+db = SqliteDatabase("data/db.sqlite3", pragmas={"journal_mode": "wal", "cache_size": -1 * 64000})
 
 
 class BaseModel(Model):
@@ -52,7 +59,7 @@ class LinkCategory(BaseModel):
 class Link(BaseModel):
     url = CharField()
     title = CharField()
-    category = ForeignKeyField(LinkCategory, backref='links')
+    category = ForeignKeyField(LinkCategory, backref="links")
 
 
 class NewsFeed(BaseModel):
@@ -76,18 +83,21 @@ class Poll(BaseModel):
 
     def get_embed(self) -> discord.Embed:
         embed = discord.Embed(title="Umfrage", description=self.question)
-        embed.add_field(name="Erstellt von", value=f'<@!{self.author}>', inline=False)
+        embed.add_field(name="Erstellt von", value=f"<@!{self.author}>", inline=False)
         embed.add_field(name="\u200b", value="\u200b", inline=False)
 
         for choice in self.choices:
-            name = f'{choice.emoji}  {choice.text}'
-            value = f'{len(choice.participants)}'
+            name = f"{choice.emoji}  {choice.text}"
+            value = f"{len(choice.participants)}"
 
             embed.add_field(name=name, value=value, inline=False)
 
-        participants = {str(participant.member_id): 1 for participant in
-                        PollParticipant.select().join(PollChoice, on=PollParticipant.poll_choice).where(
-                            PollChoice.poll == self)}
+        participants = {
+            str(participant.member_id): 1
+            for participant in PollParticipant.select()
+            .join(PollChoice, on=PollParticipant.poll_choice)
+            .where(PollChoice.poll == self)
+        }
 
         embed.add_field(name="\u200b", value="\u200b", inline=False)
         embed.add_field(name="Anzahl der Teilnehmer an der Umfrage", value=f"{len(participants)}", inline=False)
@@ -96,13 +106,13 @@ class Poll(BaseModel):
 
 
 class PollChoice(BaseModel):
-    poll = ForeignKeyField(Poll, backref='choices')
+    poll = ForeignKeyField(Poll, backref="choices")
     text = CharField()
     emoji = CharField()
 
 
 class PollParticipant(BaseModel):
-    poll_choice = ForeignKeyField(PollChoice, backref='participants')
+    poll_choice = ForeignKeyField(PollChoice, backref="participants")
     member_id = IntegerField()
 
 
@@ -131,13 +141,20 @@ class Appointment(BaseModel):
 
     def get_embed(self, state: int) -> discord.Embed:
         attendees = self.attendees
-        description = (f"- Durch Klicken auf Anmelden erhältst du eine Benachrichtigung zum Beginn des Termins"
-                       f"{f', sowie {self.reminder} Minuten vorher' if self.reminder > 0 else f''}.\n"
-                       f"- Durch Klicken auf Abmelden nimmst du deine vorherige Anmeldung wieder zurück und wirst "
-                       f"nicht benachrichtigt.") if state != 2 else ""
+        description = (
+            (
+                f"- Durch Klicken auf Anmelden erhältst du eine Benachrichtigung zum Beginn des Termins"
+                f"{f', sowie {self.reminder} Minuten vorher' if self.reminder > 0 else ''}.\n"
+                f"- Durch Klicken auf Abmelden nimmst du deine vorherige Anmeldung wieder zurück und wirst "
+                f"nicht benachrichtigt."
+            )
+            if state != 2
+            else ""
+        )
         emoji = "📅" if state == 0 else ("📣" if state == 1 else "✅")
-        embed = discord.Embed(title=f"{emoji} __{self.title}__ {'findet jetzt statt.' if state == 2 else ''}",
-                              description=description)
+        embed = discord.Embed(
+            title=f"{emoji} __{self.title}__ {'findet jetzt statt.' if state == 2 else ''}", description=description
+        )
 
         embed.color = Colour.green() if state == 0 else Colour.yellow() if state == 1 else 19607
 
@@ -150,8 +167,10 @@ class Appointment(BaseModel):
         if self.recurring > 0:
             embed.add_field(name="Wiederholung", value=f"Alle {self.recurring} Tage", inline=False)
         if len(attendees) > 0:
-            embed.add_field(name=f"Teilnehmerinnen ({len(attendees)})",
-                            value=f'{",".join([f"<@{attendee.member_id}>" for attendee in attendees[:20]])}{", ..." if len(attendees) > 20 else ""}')
+            embed.add_field(
+                name=f"Teilnehmerinnen ({len(attendees)})",
+                value=f"{','.join([f'<@{attendee.member_id}>' for attendee in attendees[:20]])}{', ...' if len(attendees) > 20 else ''}",
+            )
 
         return embed
 
@@ -173,47 +192,51 @@ class Appointment(BaseModel):
 
     def get_ics_file(self):
         fmt = "%Y%m%dT%H%M"
-        appointment = f"BEGIN:VCALENDAR\n" \
-                      f"PRODID:Boty McBotface\n" \
-                      f"VERSION:2.0\n" \
-                      f"BEGIN:VTIMEZONE\n" \
-                      f"TZID:Europe/Berlin\n" \
-                      f"BEGIN:DAYLIGHT\n" \
-                      f"TZOFFSETFROM:+0100\n" \
-                      f"TZOFFSETTO:+0200\n" \
-                      f"TZNAME:CEST\n" \
-                      f"DTSTART:19700329T020000\n" \
-                      f"RRULE:FREQ=YEARLY;BYDAY=-1SU;BYMONTH=3\n" \
-                      f"END:DAYLIGHT\n" \
-                      f"BEGIN:STANDARD\n" \
-                      f"TZOFFSETFROM:+0200\n" \
-                      f"TZOFFSETTO:+0100\n" \
-                      f"TZNAME:CET\n" \
-                      f"DTSTART:19701025T030000\n" \
-                      f"RRULE:FREQ=YEARLY;BYDAY=-1SU;BYMONTH=10\n" \
-                      f"END:STANDARD\n" \
-                      f"END:VTIMEZONE\n" \
-                      f"BEGIN:VEVENT\n" \
-                      f"DTSTAMP:{datetime.now().strftime(fmt)}00Z\n" \
-                      f"UID:{self.uuid}\n" \
-                      f"SUMMARY:{self.title}\n"
+        appointment = (
+            f"BEGIN:VCALENDAR\n"
+            f"PRODID:Boty McBotface\n"
+            f"VERSION:2.0\n"
+            f"BEGIN:VTIMEZONE\n"
+            f"TZID:Europe/Berlin\n"
+            f"BEGIN:DAYLIGHT\n"
+            f"TZOFFSETFROM:+0100\n"
+            f"TZOFFSETTO:+0200\n"
+            f"TZNAME:CEST\n"
+            f"DTSTART:19700329T020000\n"
+            f"RRULE:FREQ=YEARLY;BYDAY=-1SU;BYMONTH=3\n"
+            f"END:DAYLIGHT\n"
+            f"BEGIN:STANDARD\n"
+            f"TZOFFSETFROM:+0200\n"
+            f"TZOFFSETTO:+0100\n"
+            f"TZNAME:CET\n"
+            f"DTSTART:19701025T030000\n"
+            f"RRULE:FREQ=YEARLY;BYDAY=-1SU;BYMONTH=10\n"
+            f"END:STANDARD\n"
+            f"END:VTIMEZONE\n"
+            f"BEGIN:VEVENT\n"
+            f"DTSTAMP:{datetime.now().strftime(fmt)}00Z\n"
+            f"UID:{self.uuid}\n"
+            f"SUMMARY:{self.title}\n"
+        )
         appointment += f"RRULE:FREQ=DAILY;INTERVAL={self.recurring}\n" if self.recurring else ""
-        appointment += f"DTSTART;TZID=Europe/Berlin:{self.date_time.strftime(fmt)}00\n" \
-                       f"DTEND;TZID=Europe/Berlin:{self.date_time.strftime(fmt)}00\n" \
-                       f"TRANSP:OPAQUE\n" \
-                       f"BEGIN:VALARM\n" \
-                       f"ACTION:DISPLAY\n" \
-                       f"TRIGGER;VALUE=DURATION:-PT{self.reminder}M\n" \
-                       f"DESCRIPTION:{self.description}\n" \
-                       f"END:VALARM\n" \
-                       f"END:VEVENT\n" \
-                       f"END:VCALENDAR"
+        appointment += (
+            f"DTSTART;TZID=Europe/Berlin:{self.date_time.strftime(fmt)}00\n"
+            f"DTEND;TZID=Europe/Berlin:{self.date_time.strftime(fmt)}00\n"
+            f"TRANSP:OPAQUE\n"
+            f"BEGIN:VALARM\n"
+            f"ACTION:DISPLAY\n"
+            f"TRIGGER;VALUE=DURATION:-PT{self.reminder}M\n"
+            f"DESCRIPTION:{self.description}\n"
+            f"END:VALARM\n"
+            f"END:VEVENT\n"
+            f"END:VCALENDAR"
+        )
         ics_file = io.BytesIO(appointment.encode("utf-8"))
         return ics_file
 
 
 class Attendee(BaseModel):
-    appointment = ForeignKeyField(Appointment, backref='attendees')
+    appointment = ForeignKeyField(Appointment, backref="attendees")
     member_id = IntegerField()
 
 
@@ -231,15 +254,30 @@ class Module(BaseModel):
 
 
 class ModuleCourse(BaseModel):
-    module = ForeignKeyField(Module, backref='course_links', on_delete='CASCADE')
-    course = ForeignKeyField(Course, backref='module_links', on_delete='CASCADE')
+    module = ForeignKeyField(Module, backref="course_links", on_delete="CASCADE")
+    course = ForeignKeyField(Course, backref="module_links", on_delete="CASCADE")
 
     class Meta:
-        indexes = (
-            (('module', 'course'), True),
-        )
+        indexes = ((("module", "course"), True),)
 
 
 db.create_tables(
-    [Settings, LinkCategory, Link, NewsFeed, NewsArticle, Poll, PollChoice, PollParticipant, Command, CommandText,
-     Appointment, Attendee, Course, Module, ModuleCourse], safe=True)
+    [
+        Settings,
+        LinkCategory,
+        Link,
+        NewsFeed,
+        NewsArticle,
+        Poll,
+        PollChoice,
+        PollParticipant,
+        Command,
+        CommandText,
+        Appointment,
+        Attendee,
+        Course,
+        Module,
+        ModuleCourse,
+    ],
+    safe=True,
+)

@@ -1,10 +1,10 @@
 import random
-from typing import Dict, Any
+from typing import Any
 
 import aiohttp
 import discord
 from aiohttp import ClientSession
-from discord import app_commands, Interaction
+from discord import Interaction, app_commands
 from discord.ext import commands
 
 
@@ -18,7 +18,6 @@ class Xkcd(commands.Cog):
     async def cmd_xkcd(self, interaction: Interaction, number: int = None):
         await interaction.response.defer()
         async with aiohttp.ClientSession() as session:
-
             latest = (await self.get_info(session)).get("num")
 
             # Nummer übernehmen wenn vorhanden und zwischen 1 und max, sonst random Nummer wählen
@@ -34,7 +33,9 @@ class Xkcd(commands.Cog):
                 # Comic embedden
                 embed = discord.Embed(title=f"xkcd #{num}: {title}", description=text, url=f"https://xkcd.com/{num}")
                 if n != number:
-                    embed.set_footer(text="Du erhältst einen zufälligen Comic, da du entweder keine Nummer eingegeben hast, oder die von dir eingegebene Nummer ungültig war. Viel Spaß :)")
+                    embed.set_footer(
+                        text="Du erhältst einen zufälligen Comic, da du entweder keine Nummer eingegeben hast, oder die von dir eingegebene Nummer ungültig war. Viel Spaß :)"
+                    )
                 embed.set_image(url=img)
 
                 await interaction.edit_original_response(embed=embed)
@@ -43,7 +44,7 @@ class Xkcd(commands.Cog):
         await interaction.edit_original_response(content="Leider ist beim Abrufen des xkcd Comics ein Fehler aufgetreten.")
 
     @staticmethod
-    async def get_info(session: ClientSession, number: int = None) -> Dict[str, Any]:
+    async def get_info(session: ClientSession, number: int = None) -> dict[str, Any]:
         url = f"http://xkcd.com/{number}/info.0.json" if number else "http://xkcd.com/info.0.json"
         async with session.get(url) as request:
             if request.status == 200:
