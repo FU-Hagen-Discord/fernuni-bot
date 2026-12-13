@@ -12,7 +12,7 @@ dependencies = [
     "beautifulsoup4==4.14.3",
     "defusedxml==0.7.1",
     "discord.py==2.7.1",
-    "peewee==3.19.0",
+    "peewee==4.5.3",
     "python-dotenv==1.2.4",
 ]
 
