@@ -1,48 +1,88 @@
-# fernuni-bot a.k.a. Boty McBotface 
-*Bot für den Discord Server "Mathematik & Informatik FUH"*
+# Boty McBotface
 
-## Funktion
-### April 2020 ✨*Geburtsstunde*
+*Discord-Bot für den Server „Mathematik & Informatik FUH“*
 
-Zu dem Zeitpunkt kann Boty:
-* Nachrichten über die 📌-Reaktion anheften,
-* Rollen zuschreiben / -entfernen (Studiengangszugehörigkeit).
+Boty hilft seit 2020 bei der Organisation des Studiums (und der gelegentlichen Prokrastination 🤖): Lerngruppen,
+Termine, Links und Modulinformationen direkt in den Kanälen, dazu News aus der Fakultät und ein Draht zur
+Moderation. Alle Funktionen sind Slash-Commands.
 
-### Mai 2021
-**Rolle**: Freund und Helfer bei der Organisation des Studiums und der gelegentlichen Prokrastination 🤖  
+## Funktionen
 
-* [Begrüßung](https://github.com/FU-Hagen-Discord/fernuni-bot/blob/master/cogs/welcome.py) von neuen Servermitgliedern
-  * Direktnachricht
-  * Text in #welcome
+| Bereich | Commands | Beschreibung |
+|---|---|---|
+| **Lerngruppen** | `/lg …` | Lerngruppenkanäle erstellen, Status festlegen (🌲 offen, 🛑 geschlossen, 🚪 privat), Mitglieder verwalten, beitreten (Anfrage an die Organisatorin) und verlassen |
+| | `/lg-admin …` | Für die Moderation: Lerngruppenliste und Berechtigungen aktualisieren, Überschriften in der Liste pflegen, Kanäle umbenennen und archivieren |
+| **Termine** | `/appointments add`, `/appointments list` | Termine in einem Kanal, Anmeldung per Button, Benachrichtigung zum Start, optional Erinnerung vorher und Wiederholung |
+| **Links** | `/links …` | Linksammlungen pro Kanal, nach Kategorien sortiert; Bearbeiten über Formulare |
+| **Text-Commands** | `/commands …` | Eigene Slash-Commands mit hinterlegten Texten (z. B. Motivationssprüche); ohne Auswahl kommt ein zufälliger Text |
+| **Modulinformationen** | `/module info`, `/module update` | Informationen zu einem Modul von der Fakultätswebseite; täglich automatisch aktualisiert |
+| **News** | – | Neue Meldungen der Fakultät (RSS) werden in den News-Kanal gepostet, mit Ping der News-Rolle |
+| **Mod-Mail** | – | Direktnachrichten an Boty werden samt Anhängen an die Moderation weitergeleitet |
+| **Begrüßung** | – | Wechselnde Willkommensnachrichten für neue Mitglieder |
+| **Threads** | – | Neue Threads und Forenposts pingen eine Benachrichtigungsrolle |
+| **Anheften** | – | Nachrichten mit der 📌-Reaktion werden angeheftet und wieder gelöst, wenn die Reaktion entfernt wird |
+| **xkcd** | `/xkcd` | Ein xkcd-Comic, zufällig oder nach Nummer |
 
-* Rollenzuschreibung / -entfernung
-  * Studiengangszugehörigkeit
-  * [Newsrolle](https://github.com/FU-Hagen-Discord/fernuni-bot/tree/master/cogs/news.py) -> Ping bei Neuigkeiten der Fak. für Informatik und Mathematik
-  * Farben für Usernames
-  * *Sonstige Rollen bei saisonalen Events*
+## Betrieb
 
-* Wissensmanagement
-  * [Modulinformationen](https://github.com/FU-Hagen-Discord/fernuni-bot/tree/master/cogs/components/module_information) in den Kurschannels
-  * Sammlung Nützlicher [Links](https://github.com/FU-Hagen-Discord/fernuni-bot/tree/master/cogs/links.py) in den Channels
+Boty wird als Docker-Image ausgeliefert: `ghcr.io/dnns01/boty`
 
-* [Lerngruppenverwaltung](https://github.com/FU-Hagen-Discord/fernuni-bot/tree/master/cogs/learninggroups.py)
-  * Anfragen/ Erstellen/ Umbenennen/ Löschen
-  * Organisatorenrolle -> Lerngruppenstatus als öffentlich sichtbar und 🌲offen für neue Mitglieder oder 🛑vollzählig, oder als unsichtbare 🚪private Gruppe festlegen.
+- `:latest` bzw. `:X.Y.Z` – veröffentlichte Releases (Prod)
+- `:develop` – aktueller Entwicklungsstand (QA)
 
-* [Kalenderfunktion](https://github.com/FU-Hagen-Discord/fernuni-bot/tree/master/cogs/appointments.py)
+Benötigt werden eine `.env` mit den Einstellungen und ein Verzeichnis `data/` für die Datenbank (`db.sqlite3`) und
+die Lerngruppendaten. Die `docker-compose.yaml` im Repository zeigt den Aufbau:
 
-* [Umfragefunktion](https://github.com/FU-Hagen-Discord/fernuni-bot/tree/master/cogs/polls.py)
+```bash
+docker compose pull     # Image holen
+docker compose up -d    # starten
+docker compose logs -f  # Log ansehen
+```
 
-* Moderationswerkzeuge
-  * [Calmdown-Rolle](https://github.com/FU-Hagen-Discord/fernuni-bot/tree/master/cogs/calmdown.py) -> entzieht einem Nutzer die Schreibrechte für eine vorgegebene Zeit
-  * [Voice-Kommando](https://github.com/FU-Hagen-Discord/fernuni-bot/tree/master//cogs/voice.py) -> schließt/ öffnet alle Voice-Channels (wurde während der Online-Klausurkampgne verwendet) 
+Mit Podman funktioniert das genauso; wird `data/` vom Host eingebunden, muss der Container-User (UID 1000) dort
+schreiben dürfen, z. B. mit `--userns=keep-id:uid=1000,gid=1000`.
 
-* Misc
-  * [Text-Commands](https://github.com/FU-Hagen-Discord/fernuni-bot/blob/master/cogs/text_commands.py) -> Motivations- / Prokrastinationssprüche, uvm.
-  * Statistiken des Servers anzeigen (im [Roles-Cog](https://github.com/FU-Hagen-Discord/fernuni-bot/blob/master/cogs/roles.py) angesiedelt)
-  * [XKCD-Comics](https://github.com/FU-Hagen-Discord/fernuni-bot/tree/master/cogs/xkcd.py)
-  * *Event-Funktionen* (siehe [Weihnachten](https://github.com/FU-Hagen-Discord/fernuni-bot/tree/master/cogs/christmas.py) und [Ostern](https://github.com/FU-Hagen-Discord/fernuni-bot/tree/master/cogs/easter.py))
+### Konfiguration
+
+**Umgebungsvariablen** (`.env`):
+
+| Variable | Bedeutung |
+|---|---|
+| `DISCORD_TOKEN` | Token des Bots (Discord Developer Portal) |
+| `DISCORD_GUILD` | ID des Servers, für den die Slash-Commands registriert werden |
+| `DISCORD_OWNER` | Discord-ID der Person, die den Bot betreibt |
+| `DISCORD_ACTIVITY` | Statustext des Bots |
+| `DISCORD_MOD_ROLE` | ID der Moderationsrolle |
+| `DISCORD_BOT_ROLE` | ID der Bot-Rolle (darf private Lerngruppen sehen) |
+| `DISCORD_DATE_TIME_FORMAT` | Datumsformat für Ausgaben, z. B. `%d.%m.%Y %H:%M` |
+| `DISCORD_SUPPORT_CHANNEL` | Kanal für Meldungen der Lerngruppenverwaltung |
+| `DISCORD_LEARNINGGROUPS_OPEN`, `…_CLOSE`, `…_PRIVATE`, `…_ARCHIVE` | Kategorien für offene, geschlossene, private und archivierte Lerngruppen |
+| `DISCORD_LEARNINGGROUPS_INFO` | Kanal mit der Lerngruppenliste |
+| `DISCORD_LEARNINGGROUPS_FILE`, `DISCORD_LEARNINGGROUPS_COURSE_FILE` | Dateien in `data/` für die Lerngruppendaten |
+
+**Servereinstellungen** (Kanäle und Rollen für Begrüßung, Mod-Mail, News, Thread-Benachrichtigungen usw.) stehen
+pro Server in der Tabelle `settings` der Datenbank.
+
+## Entwicklung
+
+Benötigt Python ≥ 3.14 und [uv](https://docs.astral.sh/uv/).
+
+```bash
+uv sync             # .venv mit den Versionen aus uv.lock, inkl. pytest und Ruff
+uv run pytest       # Tests
+uv run ruff check . # Lint
+uv run python boty.py
+```
+
+Wie Branches, Pull Requests und Releases ablaufen, steht in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Mitwirkung
-Dir fehlt bei Boty eine Funktion? Dann kannst du `!idee <Deine Idee>` in #anregungen-zum-discord auf dem Server eingeben.  
-Außerdem gibt es möglicherweise unbearbeitete [Issues](https://github.com/FU-Hagen-Discord/fernuni-bot/issues), die du in Angriff nehmen kannst 💪
+
+Dir fehlt eine Funktion oder du hast einen Fehler gefunden? Dann eröffne ein
+[Issue](https://github.com/dnns01/boty/issues) oder melde dich auf dem Server. Pull Requests sind willkommen 💪
+
+Bitte beachte den [Verhaltenskodex](code_of_conduct.md).
+
+## Lizenz
+
+MIT, siehe [LICENSE](LICENSE).

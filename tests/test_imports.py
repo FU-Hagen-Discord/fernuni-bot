@@ -9,7 +9,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
 PACKAGES = ["extensions", "modals", "transformers", "views"]
-TOP_LEVEL_MODULES = ["fernuni_bot", "models", "utils", "view_manager", "module_scraper"]
+TOP_LEVEL_MODULES = ["boty", "models", "utils", "view_manager", "module_scraper"]
 
 
 def all_modules() -> list[str]:
@@ -25,7 +25,7 @@ def test_module_imports(module: str) -> None:
 
 
 def test_configured_extensions_have_async_setup() -> None:
-    bot = importlib.import_module("fernuni_bot")
+    bot = importlib.import_module("boty")
     for extension in bot.extensions:
         module = importlib.import_module(f"extensions.{extension}")
         assert inspect.iscoroutinefunction(getattr(module, "setup", None)), f"extensions.{extension} has no async setup()"

@@ -23,7 +23,7 @@ RUN --mount=from=uv,source=/uv,target=/usr/local/bin/uv \
     uv sync --locked --no-dev --no-install-project --no-build
 
 # Copy only what the bot needs at runtime
-COPY fernuni_bot.py models.py utils.py view_manager.py module_scraper.py ./
+COPY boty.py models.py utils.py view_manager.py module_scraper.py ./
 COPY extensions/ extensions/
 COPY modals/ modals/
 COPY transformers/ transformers/
@@ -34,4 +34,4 @@ RUN useradd --uid 1000 --no-create-home --shell /usr/sbin/nologin boty
 USER boty
 
 # Start the bot
-CMD ["python", "fernuni_bot.py"]
+CMD ["python", "boty.py"]

@@ -1,8 +1,9 @@
 [project]
-name = "fernuni-bot"
+name = "boty"
 version = "0.0.0"
 description = "Boty McBotface: Discord-Bot für den Server \"Mathematik & Informatik FUH\""
 readme = "README.md"
+license = "MIT"
 requires-python = ">=3.14"
 # Direct dependencies of the bot. All transitive dependencies are locked in uv.lock.
 # After a change: uv lock (bump a single package: uv lock --upgrade-package <name>)

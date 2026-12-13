@@ -63,16 +63,21 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      # The repository name contains capital letters, image names on GHCR must be lowercase.
+      # The image name follows the repository (ghcr.io/<owner>/<repo>), so a rename or transfer needs no change here.
       - id: meta
         uses: docker/metadata-action@c299e40c65443455700f0fdfc63efafe5b349051 # v5.10.0
         with:
-          images: ghcr.io/fu-hagen-discord/fernuni-bot
-          # develop -> "develop" and the full commit SHA. Version tag v1.2.3 -> "1.2.3".
+          images: ghcr.io/${{ github.repository }}
+          # develop -> "develop" and the full commit SHA (QA).
+          # Release tag v1.2.3 -> "1.2.3", "1.2" and "latest" (Prod); pre-releases like v1.2.3-rc1 get no "latest".
+          flavor: |
+            latest=false
           tags: |
             type=ref,event=branch
             type=sha,format=long,prefix=
             type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/v') && !contains(github.ref, '-') }}
       - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
         with:
           context: .
